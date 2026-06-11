@@ -97,6 +97,137 @@ pnpm run release:security
 # 等价于：node scripts/release-security.js
 ```
 
+### 6. npm私仓改造
+#### 6.1 修改最外层的package.json
+###### 【旧配置】
+```sh 
+{
+	"name":"vue",
+	......
+	"dependencies":{
+	 "@vue/compiler-sfc": "workspace:*"
+	}
+} 
+```
+###### 【修改后配置】
+```sh 
+{
+	"name": "@xt-soft/vue",
+	......
+	"dependencies":{
+	 "@xt-soft/compiler-sfc": "2.7.16-security.1"  # 需要和version对应
+	}
+} 
+```
+#### 6.2 修改子包的package.json
+##### packages/compiler-sfc/package.json
+###### 【旧配置】
+```sh 
+{
+	"name":"@vue/compiler-sfc",
+} 
+```
+###### 【修改后配置】
+```sh 
+{
+	"name": "@xt-soft/compiler-sfc",
+} 
+```
+
+##### packages/server-renderer/package.json
+###### 【旧配置】
+```sh 
+{
+	"name":"vue-server-renderer",
+	.....
+	"devDependencies": {
+    "vue": "file:../.."
+  },
+} 
+```
+###### 【修改后配置】
+```sh 
+{
+	"name": "@xt-soft/vue-server-renderer",
+		.....
+	"devDependencies": {
+    "@xt-soft/vue": "2.7.16-security.1"
+  }
+} 
+```
+
+##### packages/template-compiler/package.json
+###### 【旧配置】
+```sh 
+{
+	"name":"vue-template-compiler",
+	.....
+	"devDependencies": {
+    "vue": "file:../.."
+  },
+} 
+```
+###### 【修改后配置】
+```sh 
+{
+	"name": "@xt-soft/vue-template-compiler",
+		.....
+	"devDependencies": {
+    "@xt-soft/vue": "2.7.16-security.1"
+  }
+} 
+```
+
+#### 6.3 修改完成以后 就可以使用打包命令 node 需要18.x以上
+```sh
+npm run build               # 主包 + 子包产物
+npm run build:types         # .d.ts
+```
+#### 6.4 打包完成以后 按顺序上传公司的私仓
+```sh
+npm publish;
+```
+
+### 7.使用项目需要配置
+所有的
+```sh
+ import Vue from 'vue'
+```
+换成
+```sh
+import Vue from '@xt-soft/vue'
+```
+### 7.1卸载 
+1. 卸载vue和 vue-template-compiler
+2. 删除掉 node_modules和 package-lock.json
+3. 在 **package.json** 写入以下配置
+```sh
+"overrides": {
+		"vue": "npm:@xt-soft/vue@2.7.16-security.1"
+}
+```
+4. 在**vue.config.js** 里面配置解析方法
+```sh
+function commonChainWebpack (config) {
+	// 关键：将 vue 和 vue-template-compiler 都指向私有包
+	config.resolve.alias.set('vue', '@xt-soft/vue')
+	config.resolve.alias.set('vue-template-compiler', '@xt-soft/vue-template-compiler')
+}
+
+module.exports {
+...
+chainWebpack: config => {
+		commonChainWebpack(config)
+	}
+}
+```
+
+### 7.2重新安装
+```sh
+ npm install
+```
+
+
 脚本自动：算 N → 构建 → 主包发 `release/2.7.16-security.<N>` + tag → 3 个子包各发一个孤儿分支 + tag → push → 打印本轮接入示例。
 
 常用选项：
